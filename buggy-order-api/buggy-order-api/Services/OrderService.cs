@@ -9,11 +9,18 @@ namespace OrderApi.Services
     {
         private readonly IOrderRepository _repository;
         private readonly ILogger<OrderService> _logger;
+        private readonly List<IDiscountRule> _discountRules;
 
         public OrderService(IOrderRepository repository, ILogger<OrderService> logger)
         {
             _repository = repository;
             _logger = logger;
+            _discountRules = new List<IDiscountRule>
+            {
+                new SubtotalDiscountRule(),
+                new LoyaltyDiscountRule(),
+                new PromoCodeDiscountRule()
+            };
         }
 
         public async Task<OrderResponse> CreateOrderAsync(OrderRequest request, CancellationToken cancellationToken)
@@ -109,40 +116,16 @@ namespace OrderApi.Services
             return OrderResponse.FromOrder(order);
         }
 
-        private static double CalculateDiscount(double subtotal, string? promoCode, int totalOrdersPlaced)
+        private double CalculateDiscount(double subtotal, string? promoCode, int totalOrdersPlaced)
         {
-            const double highOrderThreshold = 500;
-            const double mediumOrderThreshold = 200;
-            const double highOrderDiscount = 0.10;
-            const double mediumOrderDiscount = 0.05;
-            const double loyaltyDiscount = 0.03;
+            double totalDiscount = 0;
 
-            double discount = 0;
-
-            if (subtotal > highOrderThreshold)
+            foreach (var rule in _discountRules)
             {
-                discount = subtotal * highOrderDiscount;
-            }
-            else if (subtotal > mediumOrderThreshold)
-            {
-                discount = subtotal * mediumOrderDiscount;
+                totalDiscount += rule.Calculate(subtotal, promoCode, totalOrdersPlaced);
             }
 
-            if (totalOrdersPlaced > 10)
-            {
-                discount += subtotal * loyaltyDiscount;
-            }
-
-            if (string.Equals(promoCode, PromoCodes.Save20, StringComparison.OrdinalIgnoreCase))
-            {
-                discount += subtotal * 0.20;
-            }
-            else if (string.Equals(promoCode, PromoCodes.Save10, StringComparison.OrdinalIgnoreCase))
-            {
-                discount += subtotal * 0.10;
-            }
-
-            return discount;
+            return totalDiscount;
         }
 
         private static Order BuildOrder(OrderRequest request, Customer customer, List<OrderItem> validItems, List<Product> products, double subtotal, double discount)
@@ -184,12 +167,6 @@ namespace OrderApi.Services
                 Notes = request.Notes,
                 Items = orderLines
             };
-        }
-
-        private static class PromoCodes
-        {
-            public const string Save20 = "SAVE20";
-            public const string Save10 = "SAVE10";
         }
     }
 }
