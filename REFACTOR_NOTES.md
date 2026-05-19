@@ -1,5 +1,7 @@
 # Refactor Notes
 
+> Target repository: thinkbridge-thinkschool/AmeyK-Day1-piece-4-Refactor-method-controller
+
 1. Controller doing too much: request validation, business rules, data access, response shaping, and persistence are all inline inside `OrderController.CreateOrder`. Consequence: hard to test and maintain, tightly coupled behavior. Fix: move validation into `OrderService`, data access to `OrderRepository`, and response shaping into typed DTOs.
 
 2. Catch-all empty `catch { }` blocks hide failures silently. Consequence: exceptions disappear and bugs are impossible to diagnose. Fix: remove unnecessary try/catch and use narrow exception handlers only when there is a recovery path or explicit logging.
